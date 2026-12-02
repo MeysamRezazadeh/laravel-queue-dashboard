@@ -20,7 +20,7 @@ pub fn configure() -> ApplicationBuilder {
 
 /// The database the tests run against. Set `TEST_DATABASE_URL` to use PostgreSQL or MySQL.
 fn database_url() -> String {
-    std::env::var("TEST_DATABASE_URL").unwrap_or_else(|_| "sqlite://target/testing.sqlite?mode=rwc".to_owned())
+    std::env::var("TEST_DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".to_owned())
 }
 
 fn connection_name(url: &str) -> &'static str {
