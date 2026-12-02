@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Build the documentation on docs.rs
+
 ## 0.1.0
 
 First release.
