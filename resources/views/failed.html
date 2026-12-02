@@ -1,0 +1,55 @@
+{% extends "queue-dashboard::layout" %}
+
+{% block title %}Failed jobs{% endblock %}
+
+{% block content %}
+<div class="heading">
+    <h1>Failed jobs <span class="muted">{{ total }}</span></h1>
+    {% if jobs %}
+        <form method="POST" action="{{ base }}/failed/retry-all" data-confirm="Push every failed job back onto its queue?">
+            {{ csrf_field() }}
+            <button type="submit">Retry all</button>
+        </form>
+    {% endif %}
+</div>
+
+{% if not kept %}
+    <p class="empty">This application discards failed jobs, so there is nothing to show. Set <code>config.queue.failed</code> to keep them in a table.</p>
+{% elif not jobs %}
+    <p class="empty">No failed jobs.</p>
+{% else %}
+    <section class="panel">
+        <table>
+            <thead><tr><th>Job</th><th>Queue</th><th>Error</th><th class="num">Failed</th><th></th></tr></thead>
+            <tbody>
+            {% for job in jobs %}
+                <tr>
+                    <td class="mono"><a href="{{ base }}/failed/{{ job.id }}">{{ job.name }}</a></td>
+                    <td><span class="muted">{{ job.connection }}:</span>{{ job.queue }}</td>
+                    <td class="error-line">{{ job.summary }}</td>
+                    <td class="num" title="{{ job.failed_at }}">{{ job.failed_ago }}</td>
+                    <td class="actions">
+                        <form method="POST" action="{{ base }}/failed/{{ job.id }}/retry">
+                            {{ csrf_field() }}
+                            <button type="submit" class="small">Retry</button>
+                        </form>
+                        <form method="POST" action="{{ base }}/failed/{{ job.id }}/forget" data-confirm="Delete this failed job without retrying it?">
+                            {{ csrf_field() }}
+                            <button type="submit" class="small quiet">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    {% if pages > 1 %}
+        <nav class="pager">
+            {% if page > 1 %}<a href="{{ base }}/failed?page={{ page - 1 }}">Newer</a>{% endif %}
+            <span class="muted">Page {{ page }} of {{ pages }}</span>
+            {% if page < pages %}<a href="{{ base }}/failed?page={{ page + 1 }}">Older</a>{% endif %}
+        </nav>
+    {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+[package]
+name = "laravel-queue-dashboard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "A dashboard for Laravel Rust queues: throughput, run times, failed jobs, retries and workers, on every queue driver."
+license = "MIT"
+repository = "https://github.com/MeysamRezazadeh/laravel-queue-dashboard"
+readme = "README.md"
+keywords = ["laravel", "queue", "dashboard", "jobs", "monitoring"]
+categories = ["web-programming", "development-tools"]
+include = ["src/**", "resources/views/**", "public/**", "database/migrations/**", "build.rs", "Cargo.toml", "README.md", "LICENSE"]
+
+[dependencies]
+laravel-rust = { version = "0.1.3", default-features = false, features = ["database"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+
+[dev-dependencies]
+laravel-rust = { version = "0.1.3", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql", "minijinja"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

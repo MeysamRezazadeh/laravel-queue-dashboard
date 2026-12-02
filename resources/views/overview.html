@@ -1,0 +1,153 @@
+{% extends "queue-dashboard::layout" %}
+
+{% block title %}Overview{% endblock %}
+
+{% block content %}
+<div class="heading">
+    <h1>Overview</h1>
+    <div class="periods">
+        {% for value in ["1h", "6h", "24h"] %}
+            <a href="{{ base }}?period={{ value }}" class="{{ "active" if period == value }}">{{ value }}</a>
+        {% endfor %}
+    </div>
+</div>
+
+<div id="live" data-live="{{ base }}?period={{ period }}&fragment=live">
+{% block live %}
+    {% if all_paused %}
+        <p class="flash bad">Every queue is paused. Run <code>queue:continue --all</code> to resume them.</p>
+    {% endif %}
+
+    <section class="cards">
+        <div class="card"><span class="label">Jobs run</span><span class="value">{{ totals.jobs }}</span></div>
+        <div class="card"><span class="label">Per minute</span><span class="value">{{ totals.per_minute }}</span></div>
+        <div class="card"><span class="label">Failed</span><span class="value {{ "bad" if totals.failed > 0 }}">{{ totals.failed }}</span></div>
+        <div class="card"><span class="label">Retried</span><span class="value">{{ totals.retried }}</span></div>
+        <div class="card"><span class="label">Average time</span><span class="value">{{ totals.avg_ms }} ms</span></div>
+        <div class="card"><span class="label">Slowest</span><span class="value">{{ totals.max_ms }} ms</span></div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Throughput</h2>
+            <span class="legend"><i class="ok"></i>Done <i class="bad"></i>Failed <span class="muted">peak {{ chart.peak }} per bar</span></span>
+        </div>
+        <svg class="chart" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Jobs per time slot">
+            {% for bar in chart.bars %}
+                <g>
+                    <title>{{ bar.label }}: {{ bar.jobs }} jobs, {{ bar.failed }} failed</title>
+                    <rect class="hit" x="{{ bar.x }}" y="0" width="{{ bar.width }}" height="120"></rect>
+                    {% if bar.ok_height > 0 %}<rect class="ok" x="{{ bar.x }}" y="{{ bar.ok_y }}" width="{{ bar.width }}" height="{{ bar.ok_height }}"></rect>{% endif %}
+                    {% if bar.failed_height > 0 %}<rect class="bad" x="{{ bar.x }}" y="{{ bar.failed_y }}" width="{{ bar.width }}" height="{{ bar.failed_height }}"></rect>{% endif %}
+                </g>
+            {% endfor %}
+        </svg>
+        <div class="axis"><span>{{ chart.bars[0].label }}</span><span>now</span></div>
+    </section>
+
+    <div class="columns">
+        <section class="panel">
+            <div class="panel-head"><h2>Queues</h2></div>
+            {% if queues %}
+            <table>
+                <thead><tr><th>Queue</th><th class="num">Waiting</th><th class="num">Delayed</th><th class="num">Running</th><th></th></tr></thead>
+                <tbody>
+                {% for row in queues %}
+                    <tr>
+                        <td><span class="muted">{{ row.connection }}:</span>{{ row.queue }}{% if row.paused %} <span class="tag bad">paused</span>{% endif %}</td>
+                        {% if row.pending is none %}
+                            <td class="num muted" colspan="3">not countable</td>
+                        {% else %}
+                            <td class="num">{{ row.pending }}</td>
+                            <td class="num">{{ row.delayed }}</td>
+                            <td class="num">{{ row.reserved }}</td>
+                        {% endif %}
+                        <td class="actions">
+                            <form method="POST" action="{{ base }}/queues/{{ "resume" if row.paused else "pause" }}">
+                                {{ csrf_field() }}
+                                <input type="hidden" name="connection" value="{{ row.connection }}">
+                                <input type="hidden" name="queue" value="{{ row.queue }}">
+                                <button type="submit" class="small">{{ "Resume" if row.paused else "Pause" }}</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+                <p class="empty">No queues to show. Jobs on <code>sync</code> run right away and never wait on a queue.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel">
+            <div class="panel-head"><h2>Workers</h2></div>
+            {% if workers %}
+            <table>
+                <thead><tr><th>Worker</th><th>Queues</th><th class="num">Up for</th><th class="num">Seen</th></tr></thead>
+                <tbody>
+                {% for worker in workers %}
+                    <tr class="{{ "gone" if not worker.alive }}">
+                        <td><span class="dot {{ "ok" if worker.alive else "off" }}"></span>{{ worker.host }} <span class="muted">#{{ worker.pid }}</span></td>
+                        <td><span class="muted">{{ worker.connection }}:</span>{{ worker.queues }}</td>
+                        <td class="num">{{ worker.uptime }}</td>
+                        <td class="num">{{ worker.last_seen }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+                <p class="empty">No workers have reported yet. Start one with <code>queue:work</code>.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head"><h2>Jobs</h2><span class="muted">by name, last {{ period }}</span></div>
+        {% if jobs %}
+        <table>
+            <thead><tr><th>Job</th><th class="num">Runs</th><th class="num">Failed</th><th class="num">Average</th><th class="num">Slowest</th></tr></thead>
+            <tbody>
+            {% for job in jobs %}
+                <tr>
+                    <td class="mono">{{ job.name }}</td>
+                    <td class="num">{{ job.total }}</td>
+                    <td class="num {{ "bad" if job.failed }}">{{ job.failed or 0 }}</td>
+                    <td class="num">{{ (job.avg_ms or 0)|round|int }} ms</td>
+                    <td class="num">{{ job.max_ms or 0 }} ms</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+            <p class="empty">No jobs have run in this period.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Recent jobs</h2>
+            {% if failed_total %}<a href="{{ base }}/failed" class="tag bad">{{ failed_total }} failed for good</a>{% endif %}
+        </div>
+        {% if recent %}
+        <table>
+            <thead><tr><th>Job</th><th>Queue</th><th class="num">Try</th><th>Result</th><th class="num">Time</th><th class="num">Finished</th></tr></thead>
+            <tbody>
+            {% for job in recent %}
+                <tr>
+                    <td class="mono">{{ job.name }}</td>
+                    <td><span class="muted">{{ job.connection }}:</span>{{ job.queue }}</td>
+                    <td class="num">{{ job.attempt }}</td>
+                    <td><span class="tag {{ job.outcome|replace(" ", "-") }}">{{ job.outcome }}</span></td>
+                    <td class="num">{{ job.duration }}</td>
+                    <td class="num">{{ job.finished }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+            <p class="empty">Nothing yet. Jobs show up here a few seconds after a worker finishes them.</p>
+        {% endif %}
+    </section>
+{% endblock %}
+</div>
+{% endblock %}

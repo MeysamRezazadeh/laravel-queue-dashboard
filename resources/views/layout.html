@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{% block title %}Queues{% endblock %} - Queue dashboard</title>
+    <link rel="stylesheet" href="{{ vendor_asset("queue-dashboard", "dashboard.css") }}">
+</head>
+<body>
+    <header class="top">
+        <div class="wrap top-inner">
+            <a class="brand" href="{{ base }}">Queue dashboard</a>
+            <nav class="nav">
+                <a href="{{ base }}" class="{{ "active" if nav == "overview" }}">Overview</a>
+                <a href="{{ base }}/failed" class="{{ "active" if nav == "failed" }}">Failed jobs</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="wrap">
+        {% if session("status") %}
+            <p class="flash ok">{{ session("status") }}</p>
+        {% endif %}
+        {% if session("problem") %}
+            <p class="flash bad">{{ session("problem") }}</p>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="{{ vendor_asset("queue-dashboard", "dashboard.js") }}" defer></script>
+</body>
+</html>

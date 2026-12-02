@@ -1,0 +1,37 @@
+{% extends "queue-dashboard::layout" %}
+
+{% block title %}{{ job.name }}{% endblock %}
+
+{% block content %}
+<p class="back"><a href="{{ base }}/failed">Failed jobs</a></p>
+
+<div class="heading">
+    <h1 class="mono">{{ job.name }}</h1>
+    <div class="actions">
+        <form method="POST" action="{{ base }}/failed/{{ job.id }}/retry">
+            {{ csrf_field() }}
+            <button type="submit">Retry</button>
+        </form>
+        <form method="POST" action="{{ base }}/failed/{{ job.id }}/forget" data-confirm="Delete this failed job without retrying it?">
+            {{ csrf_field() }}
+            <button type="submit" class="quiet">Delete</button>
+        </form>
+    </div>
+</div>
+
+<dl class="facts">
+    <div><dt>ID</dt><dd class="mono">{{ job.id }}</dd></div>
+    <div><dt>Queue</dt><dd>{{ job.connection }}:{{ job.queue }}</dd></div>
+    <div><dt>Failed</dt><dd>{{ job.failed_at }} ({{ job.failed_ago }})</dd></div>
+</dl>
+
+<section class="panel">
+    <div class="panel-head"><h2>Error</h2></div>
+    <pre class="code">{{ job.error }}</pre>
+</section>
+
+<section class="panel">
+    <div class="panel-head"><h2>Payload</h2></div>
+    <pre class="code">{{ job.payload }}</pre>
+</section>
+{% endblock %}
